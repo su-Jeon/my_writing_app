@@ -14,10 +14,13 @@ import type { CheckFixResult, CoachFeedback } from '../../src/types.js';
 const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
 
 /**
- * Models tried in order when the main model is overloaded (503), rate-limited (429) or unavailable (404).
+ * Models tried in order when the main model is overloaded (503), rate-limited (429), slow or unavailable (404).
+ * All names were checked against ListModels for this project's key.
  * Override with GEMINI_FALLBACK_MODELS="model-a,model-b" (empty string = no fallback models).
  */
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.8-flash,gemini-3.5-flash,gemini-2.5-flash')
+const FALLBACK_MODELS = (
+  process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite'
+)
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
@@ -26,6 +29,15 @@ const MODEL_CHAIN = [MODEL_NAME, ...FALLBACK_MODELS.filter((m) => m !== MODEL_NA
 
 /** Total time Sprout may wait for Gemini (all attempts) before serving the prepared fallback. */
 const GEMINI_BUDGET_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 25000;
+
+/** Longest a single model may hold one attempt, so one slow model cannot use up the whole budget. */
+const PER_ATTEMPT_MS = 10000;
+
+/** At most this many passes over the model chain, so a busy period does not flood the API (and hit 429). */
+const MAX_PASSES = 3;
+
+/** Pause after pass N is N x this (503 "high demand" spikes are usually short). */
+const PASS_PAUSE_MS = 1500;
 
 /** LOW thinking keeps answers fast enough for class. Set GEMINI_THINKING_LEVEL=off to send no thinking config. */
 const THINKING_LEVEL = (process.env.GEMINI_THINKING_LEVEL || 'LOW').toUpperCase();
@@ -75,15 +87,21 @@ function describeError(error: unknown): string {
 
 /**
  * Calls Gemini within a fixed time budget so the function never hits the platform timeout (504).
- * If a model is overloaded (503), rate-limited (429), erroring (5xx) or missing (404),
- * moves straight on to the next model in MODEL_CHAIN.
- * If a model rejects the thinking setting (400), retries that same model without it.
+ *
+ * - Walks MODEL_CHAIN in order; a model that is overloaded (503), rate-limited (429), erroring (5xx)
+ *   or slower than PER_ATTEMPT_MS is skipped for now and the next model is tried.
+ * - A model that does not exist for this key (404) is dropped for the rest of the request.
+ * - A model that rejects the thinking setting (400) is retried once without it.
+ * - After a full pass with no answer, waits (1.5s, then 3s) and walks the chain again,
+ *   up to MAX_PASSES and only while the budget allows. Other errors (e.g. invalid key) stop immediately.
  */
 async function generateWithBudget(ai: GoogleGenAI, params: Omit<GenerateContentParameters, 'model'>) {
   const deadline = Date.now() + GEMINI_BUDGET_MS;
+  const models = [...MODEL_CHAIN];
+  const noThinking = new Set<string>();
   let lastError: unknown = new Error('No Gemini model configured');
   const failures: string[] = [];
-  /** One error that names every model tried, e.g. "gemini-a=503; gemini-b=404". */
+  /** One error that names every attempt, e.g. "gemini-a=503; gemini-b=404". */
   const chainError = () => {
     if (failures.length <= 1) return lastError;
     const err = new Error(failures.join('; ')) as Error & { status?: unknown };
@@ -91,11 +109,11 @@ async function generateWithBudget(ai: GoogleGenAI, params: Omit<GenerateContentP
     return err;
   };
 
-  for (const model of MODEL_CHAIN) {
-    let useThinking = true;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let pass = 1; pass <= MAX_PASSES && models.length > 0; pass++) {
+    for (const model of [...models]) {
       const remaining = deadline - Date.now();
       if (remaining < 3000) throw chainError();
+      const useThinking = !noThinking.has(model);
       try {
         const response = await ai.models.generateContent({
           ...params,
@@ -103,25 +121,51 @@ async function generateWithBudget(ai: GoogleGenAI, params: Omit<GenerateContentP
           config: {
             ...params.config,
             ...(useThinking ? thinkingConfig() : {}),
-            abortSignal: AbortSignal.timeout(remaining),
+            abortSignal: AbortSignal.timeout(Math.min(remaining, PER_ATTEMPT_MS)),
           },
         });
         return { response, model };
       } catch (error) {
         lastError = error;
         const status = (error as { status?: unknown } | null)?.status;
+        const name = error instanceof Error ? error.name : 'Error';
         const message = error instanceof Error ? error.message : String(error);
+
         if (status === 400 && useThinking && /thinking/i.test(message)) {
-          useThinking = false; // this model does not accept the thinking setting
-          continue;
+          noThinking.add(model); // this model does not accept the thinking setting
+          const again = deadline - Date.now();
+          if (again >= 3000) {
+            try {
+              const response = await ai.models.generateContent({
+                ...params,
+                model,
+                config: { ...params.config, abortSignal: AbortSignal.timeout(Math.min(again, PER_ATTEMPT_MS)) },
+              });
+              return { response, model };
+            } catch (retryError) {
+              lastError = retryError;
+            }
+          }
         }
-        failures.push(`${model}=${status ?? (error instanceof Error ? error.name : 'Error')}`);
-        const tryNextModel = status === 404 || status === 429 || (typeof status === 'number' && status >= 500);
-        if (!tryNextModel) throw chainError(); // e.g. invalid key, timeout: another model will not help
-        console.warn(`Gemini model ${model} unavailable (${status}); trying the next model.`);
-        break;
+
+        const lastStatus = (lastError as { status?: unknown } | null)?.status;
+        const lastName = lastError instanceof Error ? lastError.name : name;
+        failures.push(`${model}=${lastStatus ?? lastName}`);
+
+        const timedOut = lastName === 'TimeoutError' || lastName === 'AbortError';
+        const temporary =
+          timedOut || lastStatus === 429 || (typeof lastStatus === 'number' && lastStatus >= 500);
+        if (lastStatus === 404) {
+          models.splice(models.indexOf(model), 1); // not available for this key
+        } else if (!temporary) {
+          throw chainError(); // e.g. invalid key: another model will not help
+        }
+        console.warn(`Gemini model ${model} unavailable (${lastStatus ?? lastName}); trying the next model.`);
       }
     }
+    const pause = PASS_PAUSE_MS * pass;
+    if (pass === MAX_PASSES || deadline - Date.now() < pause + 3000) break;
+    await new Promise((resolve) => setTimeout(resolve, pause));
   }
   throw chainError();
 }
