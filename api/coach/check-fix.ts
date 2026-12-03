@@ -1,7 +1,7 @@
 import { checkFix } from '../_lib/coach.js';
 import { createCoachHandler } from '../_lib/http.js';
 
-// Gemini can take a few seconds to answer; give the function room before it times out.
-export const config = { maxDuration: 30 };
+// Gemini gets a 25s budget (api/_lib/coach.ts); leave headroom so the platform never returns 504.
+export const config = { maxDuration: 40 };
 
 export default createCoachHandler(checkFix);

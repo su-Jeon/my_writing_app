@@ -7,11 +7,17 @@
  * TypeScript file to JavaScript, so ".js" is the path that exists at runtime.
  * TypeScript (moduleResolution: bundler) and tsx both map it back to ".ts".
  */
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type, type GenerateContentParameters } from '@google/genai';
 import { detectPrivacyIssues, PRIVACY_WARNING_EN } from '../../src/utils/privacyCheck.js';
 import type { CheckFixResult, CoachFeedback } from '../../src/types.js';
 
 const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+
+/** Total time Sprout may wait for Gemini (all attempts) before serving the prepared fallback. */
+const GEMINI_BUDGET_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 25000;
+
+/** LOW thinking keeps answers fast enough for class. Set GEMINI_THINKING_LEVEL=off to send no thinking config. */
+const THINKING_LEVEL = (process.env.GEMINI_THINKING_LEVEL || 'LOW').toUpperCase();
 
 const FORBIDDEN_WORDS_REGEX = /\b(wrong|bad|mistake|mistakes|error|errors)\b/gi;
 
@@ -22,6 +28,60 @@ export interface CoachResponse {
   status: number;
   body: unknown;
   source: CoachSource;
+  /** Short, header-safe reason when Gemini failed (sent as X-Coach-Error). */
+  error?: string;
+}
+
+function thinkingConfig(): { thinkingConfig?: { thinkingLevel: ThinkingLevel } } {
+  if (THINKING_LEVEL === 'OFF') return {};
+  const level = (Object.values(ThinkingLevel) as string[]).includes(THINKING_LEVEL)
+    ? (THINKING_LEVEL as ThinkingLevel)
+    : ThinkingLevel.LOW;
+  return { thinkingConfig: { thinkingLevel: level } };
+}
+
+/** Header-safe one-line description of a Gemini failure (never includes the API key). */
+function describeError(error: unknown): string {
+  const status = (error as { status?: unknown } | null)?.status;
+  const name = error instanceof Error ? error.name : 'Error';
+  let message = error instanceof Error ? error.message : String(error);
+  try {
+    // Gemini API errors carry a JSON body; keep only its human-readable message.
+    const inner = (JSON.parse(message) as { error?: { message?: unknown } })?.error?.message;
+    if (typeof inner === 'string' && inner) message = inner;
+  } catch {
+    // not JSON - keep the original message
+  }
+  return `${status ?? name}: ${message}`
+    .replace(/AIza[0-9A-Za-z_-]+/g, '[key]')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+/**
+ * Calls Gemini within a fixed time budget so the function never hits the platform timeout (504).
+ * Retries once, only for quick failures that are usually temporary (429 rate limit, 5xx).
+ */
+async function generateWithBudget(ai: GoogleGenAI, params: GenerateContentParameters) {
+  const deadline = Date.now() + GEMINI_BUDGET_MS;
+  for (let attempt = 1; ; attempt++) {
+    const remaining = deadline - Date.now();
+    try {
+      return await ai.models.generateContent({
+        ...params,
+        config: { ...params.config, ...thinkingConfig(), abortSignal: AbortSignal.timeout(remaining) },
+      });
+    } catch (error) {
+      const status = (error as { status?: unknown } | null)?.status;
+      const retryable = status === 429 || (typeof status === 'number' && status >= 500);
+      if (attempt >= 2 || !retryable || deadline - Date.now() < 5000) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -265,7 +325,7 @@ ${text}
 
 Analyze the student's writing and return the JSON object with one specific praise, one place to fix, one question, the exact substring to highlight in yellow, Korean help, Hint 2, and Hint 3 (using a DIFFERENT food example).`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithBudget(ai, {
       model: MODEL_NAME,
       contents: userPrompt,
       config: {
@@ -374,7 +434,7 @@ Analyze the student's writing and return the JSON object with one specific prais
     return { status: 200, body: feedback, source: 'gemini' };
   } catch (error) {
     console.error('Coach analyze error (serving prepared fallback hint):', error);
-    return { status: 200, body: buildFallbackAnalyze(text), source: 'fallback-error' };
+    return { status: 200, body: buildFallbackAnalyze(text), source: 'fallback-error', error: describeError(error) };
   }
 }
 
@@ -438,7 +498,7 @@ Remember:
 - Use CEFR A1 English, under 8 words per sentence, max 1 emoji.
 - Be encouraging and generous for Grade 6 A1 learners when the core point is fixed!`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithBudget(ai, {
       model: MODEL_NAME,
       contents: prompt,
       config: {
@@ -486,6 +546,11 @@ Remember:
     return { status: 200, body: result, source: 'gemini' };
   } catch (error) {
     console.error('Coach check-fix error (serving prepared fallback):', error);
-    return { status: 200, body: buildFallbackCheckFix(originalDraft, revisedDraft), source: 'fallback-error' };
+    return {
+      status: 200,
+      body: buildFallbackCheckFix(originalDraft, revisedDraft),
+      source: 'fallback-error',
+      error: describeError(error),
+    };
   }
 }
