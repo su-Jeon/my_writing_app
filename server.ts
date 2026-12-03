@@ -17,6 +17,7 @@ app.use(express.json({ limit: '64kb' }));
 function send(res: express.Response, result: CoachResponse) {
   res.setHeader('X-Coach-Source', result.source);
   if (result.error) res.setHeader('X-Coach-Error', result.error);
+  if (result.model) res.setHeader('X-Coach-Model', result.model);
   res.status(result.status).json(result.body);
 }
 

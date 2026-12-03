@@ -13,6 +13,17 @@ import type { CheckFixResult, CoachFeedback } from '../../src/types.js';
 
 const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
 
+/**
+ * Models tried in order when the main model is overloaded (503), rate-limited (429) or unavailable (404).
+ * Override with GEMINI_FALLBACK_MODELS="model-a,model-b" (empty string = no fallback models).
+ */
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-flash-latest,gemini-flash-lite-latest')
+  .split(',')
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+const MODEL_CHAIN = [MODEL_NAME, ...FALLBACK_MODELS.filter((m) => m !== MODEL_NAME)];
+
 /** Total time Sprout may wait for Gemini (all attempts) before serving the prepared fallback. */
 const GEMINI_BUDGET_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 25000;
 
@@ -30,6 +41,8 @@ export interface CoachResponse {
   source: CoachSource;
   /** Short, header-safe reason when Gemini failed (sent as X-Coach-Error). */
   error?: string;
+  /** Gemini model that produced the answer (sent as X-Coach-Model). */
+  model?: string;
 }
 
 function thinkingConfig(): { thinkingConfig?: { thinkingLevel: ThinkingLevel } } {
@@ -62,26 +75,46 @@ function describeError(error: unknown): string {
 
 /**
  * Calls Gemini within a fixed time budget so the function never hits the platform timeout (504).
- * Retries once, only for quick failures that are usually temporary (429 rate limit, 5xx).
+ * If a model is overloaded (503), rate-limited (429), erroring (5xx) or missing (404),
+ * moves straight on to the next model in MODEL_CHAIN.
+ * If a model rejects the thinking setting (400), retries that same model without it.
  */
-async function generateWithBudget(ai: GoogleGenAI, params: GenerateContentParameters) {
+async function generateWithBudget(ai: GoogleGenAI, params: Omit<GenerateContentParameters, 'model'>) {
   const deadline = Date.now() + GEMINI_BUDGET_MS;
-  for (let attempt = 1; ; attempt++) {
-    const remaining = deadline - Date.now();
-    try {
-      return await ai.models.generateContent({
-        ...params,
-        config: { ...params.config, ...thinkingConfig(), abortSignal: AbortSignal.timeout(remaining) },
-      });
-    } catch (error) {
-      const status = (error as { status?: unknown } | null)?.status;
-      const retryable = status === 429 || (typeof status === 'number' && status >= 500);
-      if (attempt >= 2 || !retryable || deadline - Date.now() < 5000) {
-        throw error;
+  let lastError: unknown = new Error('No Gemini model configured');
+
+  for (const model of MODEL_CHAIN) {
+    let useThinking = true;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 3000) throw lastError;
+      try {
+        const response = await ai.models.generateContent({
+          ...params,
+          model,
+          config: {
+            ...params.config,
+            ...(useThinking ? thinkingConfig() : {}),
+            abortSignal: AbortSignal.timeout(remaining),
+          },
+        });
+        return { response, model };
+      } catch (error) {
+        lastError = error;
+        const status = (error as { status?: unknown } | null)?.status;
+        const message = error instanceof Error ? error.message : String(error);
+        if (status === 400 && useThinking && /thinking/i.test(message)) {
+          useThinking = false; // this model does not accept the thinking setting
+          continue;
+        }
+        const tryNextModel = status === 404 || status === 429 || (typeof status === 'number' && status >= 500);
+        if (!tryNextModel) throw error; // e.g. invalid key, timeout: another model will not help
+        console.warn(`Gemini model ${model} unavailable (${status}); trying the next model.`);
+        break;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
+  throw lastError;
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -325,8 +358,7 @@ ${text}
 
 Analyze the student's writing and return the JSON object with one specific praise, one place to fix, one question, the exact substring to highlight in yellow, Korean help, Hint 2, and Hint 3 (using a DIFFERENT food example).`;
 
-    const response = await generateWithBudget(ai, {
-      model: MODEL_NAME,
+    const { response, model } = await generateWithBudget(ai, {
       contents: userPrompt,
       config: {
         systemInstruction: SPROUT_SYSTEM_INSTRUCTION,
@@ -431,7 +463,7 @@ Analyze the student's writing and return the JSON object with one specific prais
       isFallback: false,
     };
 
-    return { status: 200, body: feedback, source: 'gemini' };
+    return { status: 200, body: feedback, source: 'gemini', model };
   } catch (error) {
     console.error('Coach analyze error (serving prepared fallback hint):', error);
     return { status: 200, body: buildFallbackAnalyze(text), source: 'fallback-error', error: describeError(error) };
@@ -498,8 +530,7 @@ Remember:
 - Use CEFR A1 English, under 8 words per sentence, max 1 emoji.
 - Be encouraging and generous for Grade 6 A1 learners when the core point is fixed!`;
 
-    const response = await generateWithBudget(ai, {
-      model: MODEL_NAME,
+    const { response, model } = await generateWithBudget(ai, {
       contents: prompt,
       config: {
         systemInstruction: SPROUT_SYSTEM_INSTRUCTION,
@@ -543,7 +574,7 @@ Remember:
       ).trim(),
       isFallback: false,
     };
-    return { status: 200, body: result, source: 'gemini' };
+    return { status: 200, body: result, source: 'gemini', model };
   } catch (error) {
     console.error('Coach check-fix error (serving prepared fallback):', error);
     return {

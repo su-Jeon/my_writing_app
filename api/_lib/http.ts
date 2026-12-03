@@ -23,6 +23,7 @@ export function createCoachHandler(run: (body: unknown) => Promise<CoachResponse
     const result = await run(req.body);
     res.setHeader('X-Coach-Source', result.source);
     if (result.error) res.setHeader('X-Coach-Error', result.error);
+    if (result.model) res.setHeader('X-Coach-Model', result.model);
     res.setHeader('Cache-Control', 'no-store');
     res.status(result.status).json(result.body);
   };
