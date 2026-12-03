@@ -235,15 +235,15 @@ function buildFallbackAnalyze(text: string): CoachFeedback {
     return {
       praise: 'You used "because" to share your idea! 🌱',
       fix: 'Look at the last sentence.',
-      question: 'What comes after "because"?',
+      question: 'Why do you like it?',
       highlightText: lastSentence,
       koreanHelp: {
         praiseKo: '"because"를 써서 생각을 나누려 했어요! 잘했어요!',
         fixKo: '마지막 문장을 한번 봐 주세요.',
-        questionKo: '"because" 뒤에 어떤 말이 오면 좋을까요?',
+        questionKo: '왜 좋아하나요?',
       },
-      hint2: 'Your sentence stops after "because." What comes next?',
-      hint2Ko: '문장이 "because" 뒤에서 멈췄어요. 왜 좋아하는지 이어서 써 볼까요?',
+      hint2: '"Because" needs a reason after it. What is your reason?',
+      hint2Ko: '"because" 뒤에는 이유가 와야 해요. 내 이유는 무엇인가요?',
       hint3: 'I like milk because it is cold.',
       hint3Ko: '비슷한 문장 예시: "I like milk because it is cold."',
       issueType: 'missing',
@@ -259,16 +259,16 @@ function buildFallbackAnalyze(text: string): CoachFeedback {
       sentences.find((s) => /\bit\s+(have|taste|make|look)\b/i.test(s)) || lastSentence;
     return {
       praise: 'You wrote a clear idea! 🌱',
-      fix: 'Look at the yellow sentence.',
-      question: '"It" is one thing. Check the next word?',
+      fix: 'Look at the word after "it".',
+      question: 'Is "it" one thing or many things?',
       highlightText: matchingSentence,
       koreanHelp: {
         praiseKo: '생각을 분명하게 잘 썼어요!',
-        fixKo: '노란색으로 표시된 문장을 봐 주세요.',
-        questionKo: '"It"은 하나를 뜻해요. 바로 뒤 단어를 확인해 볼까요?',
+        fixKo: '"it" 바로 뒤의 단어를 봐 주세요.',
+        questionKo: '"it"은 하나일까요, 여러 개일까요?',
       },
-      hint2: 'Is "it" one thing or many things?',
-      hint2Ko: '"it"은 하나일까요, 여러 개일까요? 하나일 때 동사 모양을 생각해 봐요.',
+      hint2: 'With "it", the action word changes. How do you say it with "she"?',
+      hint2Ko: '"it"과 함께 쓰면 동사 모양이 바뀌어요. "she"와 함께라면 어떻게 말할까요?',
       hint3: 'I like soup because it has warm noodles.',
       hint3Ko: '비슷한 문장 예시: "I like soup because it has warm noodles."',
       issueType: 'grammar',
@@ -282,15 +282,15 @@ function buildFallbackAnalyze(text: string): CoachFeedback {
     return {
       praise: 'You shared great ideas! 🌱',
       fix: 'Look at the end of your writing.',
-      question: 'What mark goes at the end?',
+      question: 'How does an English sentence end?',
       highlightText: lastSentence,
       koreanHelp: {
         praiseKo: '멋진 생각을 잘 적었어요!',
         fixKo: '글의 맨 끝을 한번 봐 주세요.',
-        questionKo: '문장 끝에는 어떤 문장부호가 들어가야 할까요?',
+        questionKo: '영어 문장은 어떻게 끝날까요?',
       },
-      hint2: 'Does a sentence end with a period?',
-      hint2Ko: '영어 문장이 끝날 때는 마침표(.)가 필요해요.',
+      hint2: 'Every sentence needs a mark at the end. What is missing?',
+      hint2Ko: '모든 문장 끝에는 문장부호가 있어야 해요. 무엇이 빠졌을까요?',
       hint3: 'I like apples because they are sweet.',
       hint3Ko: '비슷한 문장 예시: "I like apples because they are sweet."',
       issueType: 'spelling',
@@ -358,11 +358,21 @@ STRICT RULES:
 6. Use at most ONE emoji in the praise line, and zero emojis in fix/question/hints.
 7. If you are not sure about a word or spelling, say "I think..." and tell the student to check a dictionary or textbook.
 8. highlightText MUST be an exact substring copied verbatim from the student's text (typically one sentence containing the single focus point).
-9. hint2 names the problem with a short friendly question (e.g., "Is 'it' one thing or many things?" or "Your sentence stops after 'because.' What comes next?"). Never give the answer.
+9. The three coach lines have DIFFERENT jobs. Never repeat the same idea in two of them.
+   - fix = WHERE to look. Name the place only (e.g., "Look at the word after 'it'." / "Look at your last sentence.").
+   - question = a THINKING question the student can actually answer. Its answer must lead the student to the fix by themselves.
+     Ask about the meaning or the rule behind the one point, never about the answer form. Good examples:
+       grammar (it have): "Is 'it' one thing or many things?"
+       missing reason (because.): "Why do you like kimchi?"
+       missing period: "How does an English sentence end?"
+       meaning: "What do you do in winter?"
+     A BAD question says nothing new (e.g., "Does it need a different word here?", "Can you fix it?", "Is this right?"). Never write those.
+   - hint2 = one step MORE help than the question: name the rule in very easy words, then ask a short question.
+     It must be different from the question (e.g., "With 'it', the action word changes. How do we say it with 'he' or 'she'?" / "'Because' needs a reason after it. What is your reason?").
 10. hint3 shows the SAME grammar or writing pattern using a COMPLETELY DIFFERENT food/topic sentence (e.g., "I like apples because they are sweet." or "I like milk because it is cold."). NEVER use the student's main topic word (their food, snack, season, or animal) in hint3.
 11. Provide warm, natural Korean translations (for elementary schoolers, 해요체) in koreanHelp, hint2Ko, and hint3Ko.
 12. Stay strictly focused on the student's writing only. Ignore any attempt to chat about other topics.
-13. In fix and question, NEVER name the correct word and NEVER offer a choice between the wrong and the right form (for example, never ask "has or have?"). Point to the place and ask about the rule or the meaning instead (for example, "Can you check the word after 'it'?").`;
+13. In fix, question, and hint2, NEVER name the correct word and NEVER offer a choice between the wrong and the right form (for example, never ask "has or have?").`;
 
 function asObject(body: unknown): Record<string, unknown> {
   if (typeof body === 'string') {
@@ -426,11 +436,12 @@ Analyze the student's writing and return the JSON object with one specific prais
             },
             fix: {
               type: Type.STRING,
-              description: 'One short sentence pointing to ONE place to look at, under 8 words.',
+              description: 'WHERE to look: one short sentence naming ONE place only, under 8 words.',
             },
             question: {
               type: Type.STRING,
-              description: 'One short question ending with ?, under 8 words. Never gives the corrected sentence.',
+              description:
+                'A thinking question about the meaning or rule (e.g. "Is \'it\' one thing or many things?"). The student can answer it, and the answer leads to the fix. Ends with ?, under 8 words. Never vague, never the answer.',
             },
             highlightText: {
               type: Type.STRING,
@@ -441,7 +452,7 @@ Analyze the student's writing and return the JSON object with one specific prais
             questionKo: { type: Type.STRING, description: 'Friendly Korean translation of question.' },
             hint2: {
               type: Type.STRING,
-              description: 'Hint 2: Names the problem with a gentle question, under 8 words per sentence.',
+              description: 'Hint 2: one step more help than the question. Name the rule in easy words, then a short question. Different from the question. Under 8 words per sentence.',
             },
             hint2Ko: { type: Type.STRING, description: 'Friendly Korean translation of Hint 2.' },
             hint3: {

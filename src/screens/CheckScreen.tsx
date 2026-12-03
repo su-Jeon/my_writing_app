@@ -128,23 +128,29 @@ export function CheckScreen({
                 <div className="rounded-2xl bg-[#F7FBF6] border border-[#DCE7D9] p-5 space-y-3.5 text-base sm:text-lg leading-relaxed">
                   <div>
                     <span className="text-xs font-bold text-[#2E7D32] block mb-0.5">
-                      Praise
+                      Praise · 잘한 점
                     </span>
                     <p className="text-[#1D2B1F] font-medium">{feedback.praise}</p>
                   </div>
 
                   <div className="pt-3 border-t border-[#E6EFE4]">
                     <span className="text-xs font-bold text-[#9A6700] block mb-0.5">
-                      Fix
+                      Look here · 살펴볼 곳
                     </span>
                     <p className="text-[#1D2B1F] font-medium">{feedback.fix}</p>
                   </div>
 
                   <div className="pt-3 border-t border-[#E6EFE4]">
                     <span className="text-xs font-bold text-[#1F5E24] block mb-0.5">
-                      Question
+                      Think · 생각해 볼 질문
                     </span>
                     <p className="text-[#1D2B1F] font-bold">{feedback.question}</p>
+                    <p className="mt-1.5 text-xs leading-snug text-[#4D6050]">
+                      Answer it in your head. Your answer is the way to fix the yellow part!
+                      <span className="block text-[11px] text-[#5A6D5D]">
+                        질문의 답을 생각해 보세요. 그 답이 고치는 방법이에요. Step 4에서 직접 고쳐요.
+                      </span>
+                    </p>
                   </div>
                 </div>
 
