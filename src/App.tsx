@@ -9,6 +9,7 @@ import type {
   CheckFixResult,
   CoachFeedback,
   ScaffoldingLevel,
+  SelfCheckState,
   StepRewardInfo,
   WritingRecord,
 } from './types.ts';
@@ -44,6 +45,8 @@ interface SavedLocalSession {
   whatIChanged: string;
   rewardedSteps?: number[];
 }
+
+const EMPTY_SELF_CHECK: SelfCheckState = { periods: false, because: false, listened: false };
 
 const EMPTY_BRAINSTORM: BrainstormData = {
   food: '',
@@ -108,6 +111,8 @@ export default function App() {
   const [draftText, setDraftText] = useState<string>(initialLocal?.draftText ?? '');
   const [revisedText, setRevisedText] = useState<string>(initialLocal?.revisedText ?? '');
   const [whatIChanged, setWhatIChanged] = useState<string>(initialLocal?.whatIChanged ?? '');
+  // Step 2 self-check: the student checks their own writing before asking Sprout
+  const [selfCheck, setSelfCheck] = useState<SelfCheckState>(EMPTY_SELF_CHECK);
 
   // AI Coach & Hint Ladder state
   const [feedback, setFeedback] = useState<CoachFeedback | null>(null);
@@ -468,6 +473,7 @@ export default function App() {
     setDraftText('');
     setRevisedText('');
     setWhatIChanged('');
+    setSelfCheck(EMPTY_SELF_CHECK);
     setFeedback(null);
     setAnalyzedDraftSnapshot('');
     setHintLevel(1);
@@ -487,6 +493,7 @@ export default function App() {
   const handleSelectTopic = (idx: number) => {
     if (idx === selectedTopicIndex) return;
     setSelectedTopicIndex(idx);
+    setSelfCheck(EMPTY_SELF_CHECK);
     setFeedback(null);
     setAnalyzedDraftSnapshot('');
     setCheckResult(null);
@@ -560,9 +567,12 @@ export default function App() {
     brainstorm.when.trim().length > 0 &&
     brainstorm.why.trim().length > 0;
 
+  const allSelfChecked = selfCheck.periods && selfCheck.because && selfCheck.listened;
+
   const isNextDisabled = (() => {
     if (screen === 'step1') return !allBrainstormFilled;
-    if (screen === 'step2') return draftText.trim().length < 10 || draftPrivacyMatches.length > 0;
+    if (screen === 'step2')
+      return draftText.trim().length < 10 || draftPrivacyMatches.length > 0 || !allSelfChecked;
     if (screen === 'step3') return analyzing || !feedback || draftPrivacyMatches.length > 0;
     if (screen === 'step4') {
       const hasEdited = revisedText.trim().length > 0 && revisedText.trim() !== draftText.trim();
@@ -589,6 +599,9 @@ export default function App() {
     if (screen === 'step2') {
       if (draftPrivacyMatches.length > 0) {
         return 'Remove the orange personal words first.';
+      }
+      if (draftText.trim().length >= 10 && !allSelfChecked) {
+        return 'Check it yourself first: tick the 3 boxes to unlock Next.';
       }
       return 'Write 4–5 short sentences, then press Next to check with Sprout.';
     }
@@ -666,6 +679,8 @@ export default function App() {
             brainstorm={brainstorm}
             draftText={draftText}
             privacyMatches={draftPrivacyMatches}
+            selfCheck={selfCheck}
+            onChangeSelfCheck={(key, value) => setSelfCheck((prev) => ({ ...prev, [key]: value }))}
             onChangeDraft={(text) => {
               setDraftText(text);
               setRecordSaved(false);

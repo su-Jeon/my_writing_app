@@ -19,16 +19,22 @@ export interface BrainstormData {
 
 export interface TopicCardPrompt {
   key: keyof BrainstormData;
+  /** Short label for the "My Step 1 Words" strip, e.g. "Food", "Weather". */
+  shortLabel: string;
   question: string;
   questionKo: string;
   placeholder: string;
   quickWords: string[];
-  imageUrl: string;
+  /** Picture for the card. When missing, the emoji is shown instead. */
+  imageUrl?: string;
   imageAlt: string;
+  emoji: string;
 }
 
 export interface WritingTopic {
   id: string;
+  /** Shown on the topic picker and as the topic picture when no image exists. */
+  emoji: string;
   title: string;
   subtitle: string;
   cards: TopicCardPrompt[];
@@ -43,6 +49,13 @@ export interface WritingTopic {
     keywords: string[];
   }[];
   sampleParagraph: string;
+}
+
+/** Student's own checks before asking Sprout (Step 2 self-check). */
+export interface SelfCheckState {
+  periods: boolean;
+  because: boolean;
+  listened: boolean;
 }
 
 export interface PrivacyMatch {

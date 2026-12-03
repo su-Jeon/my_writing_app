@@ -3,6 +3,7 @@ import { SPROUT_IMAGE_URL } from '../data/topics.ts';
 import type { CheckFixResult, CoachFeedback, PrivacyMatch, WritingTopic } from '../types.ts';
 import { YellowHighlightParagraph } from '../components/HighlightedText.tsx';
 import { PrivacyAlertBox } from '../components/PrivacyAlertBox.tsx';
+import { ListenButton } from '../components/ListenButton.tsx';
 
 interface FixScreenProps {
   topic: WritingTopic;
@@ -91,6 +92,8 @@ export function FixScreen({
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+              <ListenButton text={revisedText} label="Listen to my new writing" labelKo="고친 글 듣기" />
               <button
                 type="button"
                 onClick={onCheckMyFix}
@@ -113,8 +116,15 @@ export function FixScreen({
                   </>
                 )}
               </button>
+              </div>
 
-              {!hasChanged && (
+              {checkingFix && (
+                <span className="text-xs text-[#4D6050]" role="status">
+                  Sprout is reading your new sentence… · 고친 문장을 읽고 있어요
+                </span>
+              )}
+
+              {!hasChanged && !checkingFix && (
                 <span className="text-xs text-[#637666]">
                   Edit your text first, then check or press Next.
                 </span>
@@ -215,6 +225,7 @@ export function FixScreen({
               <p className="text-sm sm:text-base font-bold text-[#143652]">
                 &ldquo;{feedback.hint3}&rdquo;
               </p>
+              <ListenButton text={feedback.hint3} label="Listen" labelKo="예문 듣기" size="sm" />
               {showKoreanHelp && (
                 <p className="text-xs text-[#2B4E6B] pt-1">{feedback.hint3Ko}</p>
               )}

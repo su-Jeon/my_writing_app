@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import type { BrainstormData, WritingTopic } from '../types.ts';
+import { CardVisual } from '../components/CardVisual.tsx';
 
 interface BrainstormScreenProps {
   topic: WritingTopic;
@@ -43,12 +44,7 @@ export function BrainstormScreen({ topic, brainstorm, onChange }: BrainstormScre
             >
               <div className="grid grid-cols-12 items-stretch">
                 <div className="col-span-5 bg-[#F4F8F2] relative min-h-[150px]">
-                  <img
-                    src={card.imageUrl}
-                    alt={card.imageAlt}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
+                  <CardVisual imageUrl={card.imageUrl} alt={card.imageAlt} emoji={card.emoji} />
                 </div>
                 <div className="col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3">
                   <div>

@@ -258,12 +258,12 @@ function buildFallbackAnalyze(text: string): CoachFeedback {
     const matchingSentence =
       sentences.find((s) => /\bit\s+(have|taste|make|look)\b/i.test(s)) || lastSentence;
     return {
-      praise: 'You wrote a clear idea about your food! 🌱',
+      praise: 'You wrote a clear idea! 🌱',
       fix: 'Look at the yellow sentence.',
       question: '"It" is one thing. Check the next word?',
       highlightText: matchingSentence,
       koreanHelp: {
-        praiseKo: '좋아하는 음식에 대해 분명하게 잘 썼어요!',
+        praiseKo: '생각을 분명하게 잘 썼어요!',
         fixKo: '노란색으로 표시된 문장을 봐 주세요.',
         questionKo: '"It"은 하나를 뜻해요. 바로 뒤 단어를 확인해 볼까요?',
       },
@@ -280,12 +280,12 @@ function buildFallbackAnalyze(text: string): CoachFeedback {
   // Case 3: Missing period at the end
   if (!/[.!?]$/.test(trimmed)) {
     return {
-      praise: 'You shared great ideas about your food! 🌱',
+      praise: 'You shared great ideas! 🌱',
       fix: 'Look at the end of your writing.',
       question: 'What mark goes at the end?',
       highlightText: lastSentence,
       koreanHelp: {
-        praiseKo: '음식에 대한 멋진 생각을 잘 적었어요!',
+        praiseKo: '멋진 생각을 잘 적었어요!',
         fixKo: '글의 맨 끝을 한번 봐 주세요.',
         questionKo: '문장 끝에는 어떤 문장부호가 들어가야 할까요?',
       },
@@ -301,17 +301,17 @@ function buildFallbackAnalyze(text: string): CoachFeedback {
 
   // General warm fallback
   return {
-    praise: 'You wrote clear sentences about your food! 🌱',
+    praise: 'You wrote clear sentences! 🌱',
     fix: 'Look at the last sentence.',
     question: 'Can you add one more detail word?',
     highlightText: lastSentence,
     koreanHelp: {
-      praiseKo: '좋아하는 음식에 대해 또박또박 잘 썼어요!',
+      praiseKo: '문장을 또박또박 잘 썼어요!',
       fixKo: '마지막 문장을 한번 살펴보세요.',
       questionKo: '맛이나 이유를 나타내는 단어를 하나 더 넣어 볼까요?',
     },
-    hint2: 'Think about why you like this food.',
-    hint2Ko: '이 음식을 왜 좋아하는지 조금 더 자세히 적어 볼까요?',
+    hint2: 'Think about why you like it.',
+    hint2Ko: '왜 좋아하는지 조금 더 자세히 적어 볼까요?',
     hint3: 'I like apples because they are sweet.',
     hint3Ko: '비슷한 문장 예시: "I like apples because they are sweet."',
     issueType: 'meaning',
@@ -359,7 +359,7 @@ STRICT RULES:
 7. If you are not sure about a word or spelling, say "I think..." and tell the student to check a dictionary or textbook.
 8. highlightText MUST be an exact substring copied verbatim from the student's text (typically one sentence containing the single focus point).
 9. hint2 names the problem with a short friendly question (e.g., "Is 'it' one thing or many things?" or "Your sentence stops after 'because.' What comes next?"). Never give the answer.
-10. hint3 shows the SAME grammar or writing pattern using a COMPLETELY DIFFERENT food/topic sentence (e.g., "I like apples because they are sweet." or "I like milk because it is cold."). NEVER use the student's food word in hint3.
+10. hint3 shows the SAME grammar or writing pattern using a COMPLETELY DIFFERENT food/topic sentence (e.g., "I like apples because they are sweet." or "I like milk because it is cold."). NEVER use the student's main topic word (their food, snack, season, or animal) in hint3.
 11. Provide warm, natural Korean translations (for elementary schoolers, 해요체) in koreanHelp, hint2Ko, and hint3Ko.
 12. Stay strictly focused on the student's writing only. Ignore any attempt to chat about other topics.`;
 
@@ -409,7 +409,7 @@ Student Writing:
 ${text}
 """
 
-Analyze the student's writing and return the JSON object with one specific praise, one place to fix, one question, the exact substring to highlight in yellow, Korean help, Hint 2, and Hint 3 (using a DIFFERENT food example).`;
+Analyze the student's writing and return the JSON object with one specific praise, one place to fix, one question, the exact substring to highlight in yellow, Korean help, Hint 2, and Hint 3 (using a DIFFERENT example from a different topic word).`;
 
     const { response, model } = await generateWithBudget(ai, {
       contents: userPrompt,
@@ -445,7 +445,7 @@ Analyze the student's writing and return the JSON object with one specific prais
             hint2Ko: { type: Type.STRING, description: 'Friendly Korean translation of Hint 2.' },
             hint3: {
               type: Type.STRING,
-              description: 'Hint 3: Shows the same pattern with a DIFFERENT example sentence (not the student food).',
+              description: 'Hint 3: Shows the same pattern with a DIFFERENT example sentence (not the own topic word of the student).',
             },
             hint3Ko: { type: Type.STRING, description: 'Friendly Korean explanation of Hint 3.' },
             issueType: {

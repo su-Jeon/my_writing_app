@@ -1,8 +1,16 @@
-import { useRef } from 'react';
-import { CheckCircle2, Circle, Sparkles } from 'lucide-react';
-import type { BrainstormData, PrivacyMatch, ScaffoldingLevel, WritingTopic } from '../types.ts';
+import { Fragment, useRef } from 'react';
+import { CheckCircle2, Circle, ClipboardCheck, Sparkles } from 'lucide-react';
+import type {
+  BrainstormData,
+  PrivacyMatch,
+  ScaffoldingLevel,
+  SelfCheckState,
+  WritingTopic,
+} from '../types.ts';
 import { countSentences } from '../utils/textDiff.ts';
 import { PrivacyAlertBox } from '../components/PrivacyAlertBox.tsx';
+import { ListenButton } from '../components/ListenButton.tsx';
+import { canSpeak } from '../utils/speech.ts';
 
 interface WriteScreenProps {
   topic: WritingTopic;
@@ -10,8 +18,17 @@ interface WriteScreenProps {
   brainstorm: BrainstormData;
   draftText: string;
   privacyMatches: PrivacyMatch[];
+  selfCheck: SelfCheckState;
   onChangeDraft: (text: string) => void;
+  onChangeSelfCheck: (key: keyof SelfCheckState, value: boolean) => void;
 }
+
+/** The student ticks these before asking Sprout (self-editing first, AI second). */
+const SELF_CHECK_ITEMS: { key: keyof SelfCheckState; en: string; ko: string }[] = [
+  { key: 'periods', en: 'Every sentence ends with a period (.)', ko: '문장 끝마다 마침표를 찍었어요' },
+  { key: 'because', en: 'I wrote a reason after "because"', ko: '"because" 뒤에 이유를 썼어요' },
+  { key: 'listened', en: 'I listened to my writing once', ko: '내 글을 한 번 들어 봤어요' },
+];
 
 export function WriteScreen({
   topic,
@@ -19,8 +36,11 @@ export function WriteScreen({
   brainstorm,
   draftText,
   privacyMatches,
+  selfCheck,
   onChangeDraft,
+  onChangeSelfCheck,
 }: WriteScreenProps) {
+  const speechSupported = canSpeak();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const sentenceCount = countSentences(draftText);
 
@@ -47,13 +67,13 @@ export function WriteScreen({
     });
   };
 
+  // Fills the topic's sentence frame: the 4 "___" blanks take the Step 1 words in card order.
   const applyLevel1Frame = () => {
-    const food = brainstorm.food.trim() || '___';
-    const taste = brainstorm.taste.trim() || '___';
-    const when = brainstorm.when.trim() || '___';
-    const why = brainstorm.why.trim() || '___';
-    const subjectNoun = topic.id === 'favorite-snack' ? 'snack' : 'food';
-    const filled = `My favorite ${subjectNoun} is ${food}. It tastes ${taste}. I eat it ${when}. I like it because ${why}.`;
+    const words = [brainstorm.food, brainstorm.taste, brainstorm.when, brainstorm.why].map(
+      (w) => w.trim() || '___'
+    );
+    let i = 0;
+    const filled = topic.level1Frame.replace(/___/g, () => words[i++] ?? '___');
     onChangeDraft(filled);
     textareaRef.current?.focus();
   };
@@ -169,21 +189,19 @@ export function WriteScreen({
         {/* Compact 1-row Step 1 Words Reference Strip */}
         <div className="pt-2.5 border-t border-[#E8EFE6] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
           <span className="font-bold text-[#5A6D5D] shrink-0">My Step 1 Words:</span>
-          <span className="text-[#4D6050]">
-            Food: <strong className="text-[#1D2B1F]">{brainstorm.food || '—'}</strong>
-          </span>
-          <span className="text-[#CBDAC7]" aria-hidden="true">·</span>
-          <span className="text-[#4D6050]">
-            Taste: <strong className="text-[#1D2B1F]">{brainstorm.taste || '—'}</strong>
-          </span>
-          <span className="text-[#CBDAC7]" aria-hidden="true">·</span>
-          <span className="text-[#4D6050]">
-            When: <strong className="text-[#1D2B1F]">{brainstorm.when || '—'}</strong>
-          </span>
-          <span className="text-[#CBDAC7]" aria-hidden="true">·</span>
-          <span className="text-[#4D6050]">
-            Why: <strong className="text-[#1D2B1F]">{brainstorm.why || '—'}</strong>
-          </span>
+          {topic.cards.map((card, i) => (
+            <Fragment key={card.key}>
+              {i > 0 && (
+                <span className="text-[#CBDAC7]" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              <span className="text-[#4D6050]">
+                {card.shortLabel}:{' '}
+                <strong className="text-[#1D2B1F]">{brainstorm[card.key] || '—'}</strong>
+              </span>
+            </Fragment>
+          ))}
         </div>
       </section>
 
@@ -215,6 +233,62 @@ export function WriteScreen({
       </section>
 
       <PrivacyAlertBox text={draftText} matches={privacyMatches} />
+
+      {/* Self-check before asking Sprout */}
+      <section
+        aria-label="Self-check"
+        className="bg-white border border-[#DCE7D9] rounded-2xl p-4 sm:p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <ClipboardCheck className="w-5 h-5 text-[#2E7D32] shrink-0" />
+            <div className="leading-tight">
+              <h2 className="text-sm sm:text-base font-bold text-[#1D2B1F]">
+                Check it yourself first
+              </h2>
+              <p className="text-xs text-[#5A6D5D]">Sprout에게 보내기 전에 스스로 점검해요</p>
+            </div>
+          </div>
+          <ListenButton
+            text={draftText}
+            label="Listen to my writing"
+            labelKo="내 글 듣기"
+            onPlay={() => onChangeSelfCheck('listened', true)}
+          />
+        </div>
+
+        <ul className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          {SELF_CHECK_ITEMS.map((item) => {
+            const checked = selfCheck[item.key];
+            const en =
+              item.key === 'listened' && !speechSupported ? 'I read my writing aloud once' : item.en;
+            const ko =
+              item.key === 'listened' && !speechSupported ? '내 글을 소리 내어 한 번 읽었어요' : item.ko;
+            return (
+              <li key={item.key}>
+                <label
+                  className={`flex items-start gap-2.5 h-full px-3 py-2.5 rounded-xl border cursor-pointer transition-colors ${
+                    checked
+                      ? 'bg-[#EDF7EA] border-[#A5D6A7]'
+                      : 'bg-[#FAFDF9] border-[#E2EBE0] hover:bg-[#F2F8EF]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => onChangeSelfCheck(item.key, e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-[#2E7D32] shrink-0"
+                  />
+                  <span className="leading-tight">
+                    <span className="block text-xs sm:text-sm font-semibold text-[#1D2B1F]">{en}</span>
+                    <span className="block text-[11px] text-[#5A6D5D] mt-0.5">{ko}</span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </main>
   );
 }

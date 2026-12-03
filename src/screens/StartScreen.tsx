@@ -2,6 +2,7 @@ import { BookOpen, LogIn, LogOut, Play, Shield, Sprout } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { SPROUT_IMAGE_URL } from '../data/topics.ts';
 import type { ScaffoldingLevel, WritingTopic } from '../types.ts';
+import { CardVisual } from '../components/CardVisual.tsx';
 
 interface StartScreenProps {
   user: User | null;
@@ -156,11 +157,11 @@ export function StartScreen({
         <section className="lg:col-span-6 bg-white border border-[#DCE7D9] rounded-3xl overflow-hidden flex flex-col justify-between">
           <div>
             <div className="aspect-[4/3] max-h-[280px] w-full bg-[#F3F8F1] overflow-hidden relative">
-              <img
-                src={topic.cards[0].imageUrl}
+              <CardVisual
+                imageUrl={topic.cards[0].imageUrl}
                 alt={topic.title}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                emoji={topic.emoji}
+                emojiClassName="text-8xl"
               />
             </div>
 
@@ -170,19 +171,21 @@ export function StartScreen({
                   Today&apos;s Topic · 5 Small Steps
                 </span>
                 {topics.length > 1 && (
-                  <div className="flex items-center gap-1 p-1 bg-[#F0F5EE] rounded-lg">
+                  <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F0F5EE] rounded-lg">
                     {topics.map((t, idx) => (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => onSelectTopic(idx)}
+                        title={t.title}
+                        aria-label={t.title}
                         className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                           selectedTopicIndex === idx
                             ? 'bg-white text-[#1D2B1F] shadow-2xs'
                             : 'text-[#5A6D5D] hover:text-[#1D2B1F]'
                         }`}
                       >
-                        Topic {idx + 1}
+                        <span aria-hidden="true">{t.emoji}</span> {idx + 1}
                       </button>
                     ))}
                   </div>

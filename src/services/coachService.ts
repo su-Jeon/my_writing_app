@@ -100,12 +100,12 @@ function buildClientFallbackFeedback(text: string): CoachFeedback {
   const lastSentence = sentences[sentences.length - 1] || trimmed;
 
   return {
-    praise: 'You wrote great ideas about your food! 🌱',
+    praise: 'You wrote great ideas! 🌱',
     fix: 'Look at the last sentence.',
     question: 'Can you check the words and period?',
     highlightText: lastSentence,
     koreanHelp: {
-      praiseKo: '좋아하는 음식에 대한 멋진 생각을 잘 적었어요!',
+      praiseKo: '멋진 생각을 잘 적었어요!',
       fixKo: '마지막 문장을 한 번 살펴보세요.',
       questionKo: '단어와 마침표가 잘 쓰였는지 확인해 볼까요?',
     },

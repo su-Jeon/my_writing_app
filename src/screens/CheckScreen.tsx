@@ -1,8 +1,10 @@
-import { BookOpen, Info, Languages, Loader2 } from 'lucide-react';
+import { BookOpen, Info, Languages } from 'lucide-react';
 import { SPROUT_IMAGE_URL } from '../data/topics.ts';
 import type { CoachFeedback, PrivacyMatch, WritingTopic } from '../types.ts';
 import { YellowHighlightParagraph } from '../components/HighlightedText.tsx';
 import { PrivacyAlertBox } from '../components/PrivacyAlertBox.tsx';
+import { ListenButton } from '../components/ListenButton.tsx';
+import { SproutThinking } from '../components/SproutThinking.tsx';
 
 interface CheckScreenProps {
   topic: WritingTopic;
@@ -57,10 +59,9 @@ export function CheckScreen({
 
             <div className="rounded-2xl bg-[#FAFDF9] border border-[#E2ECE0] p-5 min-h-[200px]">
               {loading ? (
-                <div className="flex flex-col items-center justify-center h-44 gap-3 text-[#4D6050]">
-                  <Loader2 className="w-7 h-7 animate-spin text-[#2E7D32]" />
-                  <p className="text-sm font-medium">Sprout is reading your writing...</p>
-                </div>
+                <p className="text-base sm:text-lg leading-relaxed text-[#1D2B1F] whitespace-pre-wrap">
+                  {draftText}
+                </p>
               ) : (
                 <YellowHighlightParagraph
                   text={draftText}
@@ -69,9 +70,14 @@ export function CheckScreen({
               )}
             </div>
 
-            <p className="text-xs text-[#607363]">
-              In Step 4, you will fix this yellow part by yourself.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-[#607363]">
+                In Step 4, you will fix this yellow part by yourself.
+              </p>
+              {!loading && (
+                <ListenButton text={draftText} label="Listen to my writing" labelKo="내 글 듣기" size="sm" />
+              )}
+            </div>
           </section>
 
           {/* Right Zone: Sprout's Message (Praise -> Fix -> Question) */}
@@ -108,13 +114,17 @@ export function CheckScreen({
             </div>
 
             {loading ? (
-              <div className="rounded-2xl bg-[#F6FAF4] border border-[#E2ECE0] p-6 space-y-3">
-                <div className="h-4 bg-[#E1ECE0] rounded w-3/4 animate-pulse" />
-                <div className="h-4 bg-[#E1ECE0] rounded w-1/2 animate-pulse" />
-                <div className="h-4 bg-[#E1ECE0] rounded w-2/3 animate-pulse" />
-              </div>
+              <SproutThinking text={draftText} />
             ) : feedback ? (
               <div className="space-y-4">
+                <div className="flex justify-end">
+                  <ListenButton
+                    text={`${feedback.praise} ${feedback.fix} ${feedback.question}`}
+                    label="Listen to Sprout"
+                    labelKo="Sprout 말 듣기"
+                    size="sm"
+                  />
+                </div>
                 <div className="rounded-2xl bg-[#F7FBF6] border border-[#DCE7D9] p-5 space-y-3.5 text-base sm:text-lg leading-relaxed">
                   <div>
                     <span className="text-xs font-bold text-[#2E7D32] block mb-0.5">
