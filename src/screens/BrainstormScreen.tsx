@@ -80,7 +80,14 @@ export function BrainstormScreen({ topic, brainstorm, onChange }: BrainstormScre
                 </div>
               </div>
 
-              {/* Tap-to-fill helper word suggestions */}
+              {/* Own-words card (no helper words): the student writes the reason themselves */}
+              {card.quickWords.length === 0 ? (
+                <div className="px-4 py-3 bg-[#FFFDF2] border-t border-[#F3E29A] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-xs font-bold text-[#854D0E]">✏️ Write your own reason</span>
+                  <span className="text-xs text-[#6B5A2A]">내 말로 이유를 써요. 틀려도 괜찮아요!</span>
+                </div>
+              ) : (
+              /* Tap-to-fill helper word suggestions */
               <div className="px-4 py-3 bg-[#F8FBF6] border-t border-[#E8EFE6] flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-medium text-[#607363] mr-1">Ideas:</span>
                 {card.quickWords.map((word) => (
@@ -98,6 +105,7 @@ export function BrainstormScreen({ topic, brainstorm, onChange }: BrainstormScre
                   </button>
                 ))}
               </div>
+              )}
             </div>
           );
         })}
