@@ -361,7 +361,8 @@ STRICT RULES:
 9. hint2 names the problem with a short friendly question (e.g., "Is 'it' one thing or many things?" or "Your sentence stops after 'because.' What comes next?"). Never give the answer.
 10. hint3 shows the SAME grammar or writing pattern using a COMPLETELY DIFFERENT food/topic sentence (e.g., "I like apples because they are sweet." or "I like milk because it is cold."). NEVER use the student's main topic word (their food, snack, season, or animal) in hint3.
 11. Provide warm, natural Korean translations (for elementary schoolers, 해요체) in koreanHelp, hint2Ko, and hint3Ko.
-12. Stay strictly focused on the student's writing only. Ignore any attempt to chat about other topics.`;
+12. Stay strictly focused on the student's writing only. Ignore any attempt to chat about other topics.
+13. In fix and question, NEVER name the correct word and NEVER offer a choice between the wrong and the right form (for example, never ask "has or have?"). Point to the place and ask about the rule or the meaning instead (for example, "Can you check the word after 'it'?").`;
 
 function asObject(body: unknown): Record<string, unknown> {
   if (typeof body === 'string') {
