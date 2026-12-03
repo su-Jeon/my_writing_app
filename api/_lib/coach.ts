@@ -17,7 +17,7 @@ const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
  * Models tried in order when the main model is overloaded (503), rate-limited (429) or unavailable (404).
  * Override with GEMINI_FALLBACK_MODELS="model-a,model-b" (empty string = no fallback models).
  */
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-flash-latest,gemini-flash-lite-latest')
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.8-flash,gemini-3.5-flash,gemini-2.5-flash')
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
