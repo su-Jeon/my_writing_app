@@ -82,12 +82,20 @@ function describeError(error: unknown): string {
 async function generateWithBudget(ai: GoogleGenAI, params: Omit<GenerateContentParameters, 'model'>) {
   const deadline = Date.now() + GEMINI_BUDGET_MS;
   let lastError: unknown = new Error('No Gemini model configured');
+  const failures: string[] = [];
+  /** One error that names every model tried, e.g. "gemini-a=503; gemini-b=404". */
+  const chainError = () => {
+    if (failures.length <= 1) return lastError;
+    const err = new Error(failures.join('; ')) as Error & { status?: unknown };
+    err.status = (lastError as { status?: unknown } | null)?.status;
+    return err;
+  };
 
   for (const model of MODEL_CHAIN) {
     let useThinking = true;
     for (let attempt = 1; attempt <= 2; attempt++) {
       const remaining = deadline - Date.now();
-      if (remaining < 3000) throw lastError;
+      if (remaining < 3000) throw chainError();
       try {
         const response = await ai.models.generateContent({
           ...params,
@@ -107,14 +115,15 @@ async function generateWithBudget(ai: GoogleGenAI, params: Omit<GenerateContentP
           useThinking = false; // this model does not accept the thinking setting
           continue;
         }
+        failures.push(`${model}=${status ?? (error instanceof Error ? error.name : 'Error')}`);
         const tryNextModel = status === 404 || status === 429 || (typeof status === 'number' && status >= 500);
-        if (!tryNextModel) throw error; // e.g. invalid key, timeout: another model will not help
+        if (!tryNextModel) throw chainError(); // e.g. invalid key, timeout: another model will not help
         console.warn(`Gemini model ${model} unavailable (${status}); trying the next model.`);
         break;
       }
     }
   }
-  throw lastError;
+  throw chainError();
 }
 
 function getGeminiClient(): GoogleGenAI | null {
