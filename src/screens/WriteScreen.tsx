@@ -1,5 +1,5 @@
 import { Fragment, useRef } from 'react';
-import { CheckCircle2, Circle, ClipboardCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, Circle, ClipboardCheck } from 'lucide-react';
 import type {
   BrainstormData,
   PrivacyMatch,
@@ -67,17 +67,6 @@ export function WriteScreen({
     });
   };
 
-  // Fills the topic's sentence frame: the 4 "___" blanks take the Step 1 words in card order.
-  const applyLevel1Frame = () => {
-    const words = [brainstorm.food, brainstorm.taste, brainstorm.when, brainstorm.why].map(
-      (w) => w.trim() || '___'
-    );
-    let i = 0;
-    const filled = topic.level1Frame.replace(/___/g, () => words[i++] ?? '___');
-    onChangeDraft(filled);
-    textareaRef.current?.focus();
-  };
-
   const lowerDraft = draftText.toLowerCase();
 
   return (
@@ -116,14 +105,10 @@ export function WriteScreen({
           </div>
 
           {level === 1 && (
-            <button
-              type="button"
-              onClick={applyLevel1Frame}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#EAF4E6] hover:bg-[#DCF0D5] text-[#1F5E24] font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span>Use frame with my Step 1 words</span>
-            </button>
+            <p className="text-xs text-[#4D6050] leading-tight text-right">
+              Look at the frame and write the sentences yourself.
+              <span className="block text-[11px] text-[#5A6D5D]">문장 틀을 보고 내 말로 직접 써요</span>
+            </p>
           )}
         </div>
 
