@@ -355,6 +355,8 @@ STRICT RULES:
 3. NEVER use the words: "wrong", "bad", "mistake", "error".
 4. NEVER give scores, stars, or grades.
 5. Keep every English sentence super easy (CEFR A1) and under 8 words per sentence.
+   Never use grammar terms (verb, helper verb, subject, plural, tense, form). Use kid words instead,
+   such as "action word", "one thing or many things", "every day or yesterday", "the word after 'can'".
 6. Use at most ONE emoji in the praise line, and zero emojis in fix/question/hints.
 7. If you are not sure about a word or spelling, say "I think..." and tell the student to check a dictionary or textbook.
 8. highlightText MUST be an exact substring copied verbatim from the student's text (typically one sentence containing the single focus point).
