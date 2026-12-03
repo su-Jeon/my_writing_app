@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Stores a student's current scaffolding level and completed session count.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name shown in records",
+          "maxLength": 100
+        },
+        "currentLevel": {
+          "type": "integer",
+          "description": "Current writing scaffolding level (1, 2, or 3)"
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Number of completed writing sessions"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update"
+        }
+      },
+      "required": ["uid", "displayName", "currentLevel", "completedCount", "updatedAt"]
+    },
+    "WritingRecord": {
+      "title": "WritingRecord",
+      "description": "An immutable learning record saved when a student finishes Step 5 Grow.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who wrote the record",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student display name for My Records and Teacher View",
+          "maxLength": 100
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date string (YYYY-MM-DD)",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "topic": {
+          "type": "string",
+          "description": "Writing topic title",
+          "maxLength": 120
+        },
+        "level": {
+          "type": "integer",
+          "description": "Scaffolding level used during this session (1, 2, or 3)"
+        },
+        "nextLevel": {
+          "type": "integer",
+          "description": "Scaffolding level assigned for the next topic (1, 2, or 3)"
+        },
+        "hintsUsed": {
+          "type": "integer",
+          "description": "Total number of hints revealed (1 to 3)"
+        },
+        "highestHintLevel": {
+          "type": "integer",
+          "description": "Highest hint level opened (1, 2, or 3)"
+        },
+        "fixedOnFirstTry": {
+          "type": "boolean",
+          "description": "Whether the student fixed the highlighted point on the first rewrite using only Hint 1"
+        },
+        "firstDraft": {
+          "type": "string",
+          "description": "Student's Step 2 initial draft",
+          "maxLength": 3000
+        },
+        "finalText": {
+          "type": "string",
+          "description": "Student's Step 4 revised final text",
+          "maxLength": 3000
+        },
+        "whatIChanged": {
+          "type": "string",
+          "description": "Student's reflection note on what they changed",
+          "maxLength": 1000
+        },
+        "aiHelpSummary": {
+          "type": "string",
+          "description": "Transparent summary of AI hints provided",
+          "maxLength": 500
+        },
+        "waterDrops": {
+          "type": "integer",
+          "description": "Number of water drops collected for this topic (0 to 5)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was saved"
+        }
+      },
+      "required": [
+        "userId",
+        "studentName",
+        "date",
+        "topic",
+        "level",
+        "nextLevel",
+        "hintsUsed",
+        "highestHintLevel",
+        "fixedOnFirstTry",
+        "firstDraft",
+        "finalText",
+        "whatIChanged",
+        "aiHelpSummary",
+        "waterDrops",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-student scaffolding level and progress profile"
+    },
+    "/records/{recordId}": {
+      "schema": { "$ref": "#/entities/WritingRecord" },
+      "description": "Student writing learning records readable by the owner or the verified teacher"
+    }
+  }
+}

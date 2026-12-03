@@ -1,0 +1,6 @@
+{
+  "name": "Grow My Words",
+  "description": "Grow My Words guides Grade 6 elementary school students through five small writing steps, gives only one friendly hint at a time, and lets the student fix their own writing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

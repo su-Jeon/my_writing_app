@@ -1,0 +1,187 @@
+/**
+ * Phase 0 TDD Specification for Grow My Words Firestore Security Rules.
+ * Verifies all "Dirty Dozen" adversarial payloads defined in security_spec.md
+ * against firestore.rules using the Firebase Rules Unit Testing framework.
+ */
+export interface DirtyDozenCase {
+  id: number;
+  name: string;
+  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
+  path: string;
+  auth: { uid: string; email?: string; email_verified?: boolean } | null;
+  payload?: Record<string, unknown>;
+  expected: 'PERMISSION_DENIED';
+}
+
+export const TEACHER_EMAIL = 'wjstmddnr12378@gmail.com';
+
+export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
+  {
+    id: 1,
+    name: 'Unauthenticated read of student record',
+    operation: 'get',
+    path: '/records/rec1',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Cross-student record read',
+    operation: 'get',
+    path: '/records/rec_of_studentA',
+    auth: { uid: 'studentB', email: 'studentb@school.edu', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Student blanket list scrape on /records',
+    operation: 'list',
+    path: '/records',
+    auth: { uid: 'studentB', email: 'studentb@school.edu', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Spoofed teacher email with email_verified: false',
+    operation: 'list',
+    path: '/records',
+    auth: { uid: 'attacker1', email: TEACHER_EMAIL, email_verified: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Identity spoofing on record create (mismatched userId)',
+    operation: 'create',
+    path: '/records/rec2',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: {
+      userId: 'studentB',
+      studentName: 'Student B',
+      date: '2026-11-26',
+      topic: 'My Favorite Food',
+      level: 1,
+      nextLevel: 2,
+      hintsUsed: 1,
+      highestHintLevel: 1,
+      fixedOnFirstTry: true,
+      firstDraft: 'My favorite food is pizza.',
+      finalText: 'My favorite food is pizza.',
+      whatIChanged: 'Fixed period.',
+      aiHelpSummary: '1 hint used',
+      waterDrops: 5,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Shadow field injection on record create',
+    operation: 'create',
+    path: '/records/rec3',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: {
+      userId: 'studentA',
+      studentName: 'Student A',
+      date: '2026-11-26',
+      topic: 'My Favorite Food',
+      level: 1,
+      nextLevel: 2,
+      hintsUsed: 1,
+      highestHintLevel: 1,
+      fixedOnFirstTry: true,
+      firstDraft: 'My favorite food is pizza.',
+      finalText: 'My favorite food is pizza.',
+      whatIChanged: 'Fixed period.',
+      aiHelpSummary: '1 hint used',
+      waterDrops: 5,
+      isTeacher: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Resource exhaustion (>3000 char firstDraft)',
+    operation: 'create',
+    path: '/records/rec4',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: {
+      userId: 'studentA',
+      studentName: 'Student A',
+      date: '2026-11-26',
+      topic: 'My Favorite Food',
+      level: 1,
+      nextLevel: 1,
+      hintsUsed: 1,
+      highestHintLevel: 1,
+      fixedOnFirstTry: false,
+      firstDraft: 'A'.repeat(3500),
+      finalText: 'My favorite food is pizza.',
+      whatIChanged: 'Shortened it.',
+      aiHelpSummary: '1 hint used',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'ID poisoning with invalid characters',
+    operation: 'create',
+    path: '/records/bad$id!!invalid',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: { userId: 'studentA' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Client timestamp forgery (createdAt != request.time)',
+    operation: 'create',
+    path: '/records/rec5',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: {
+      userId: 'studentA',
+      studentName: 'Student A',
+      date: '2026-11-26',
+      topic: 'My Favorite Food',
+      level: 1,
+      nextLevel: 2,
+      hintsUsed: 1,
+      highestHintLevel: 1,
+      fixedOnFirstTry: true,
+      firstDraft: 'My favorite food is pizza.',
+      finalText: 'My favorite food is pizza.',
+      whatIChanged: 'Fixed verb.',
+      aiHelpSummary: '1 hint used',
+      createdAt: '2020-01-01T00:00:00Z',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Out-of-bounds scaffolding level update on /users/{userId}',
+    operation: 'update',
+    path: '/users/studentA',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: {
+      uid: 'studentA',
+      displayName: 'Student A',
+      currentLevel: 99,
+      completedCount: 1,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Student record tampering after save',
+    operation: 'update',
+    path: '/records/rec1',
+    auth: { uid: 'studentA', email: 'studenta@school.edu', email_verified: true },
+    payload: { hintsUsed: 0 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Teacher write/delete attempt on read-only records',
+    operation: 'delete',
+    path: '/records/rec1',
+    auth: { uid: 'teacher1', email: TEACHER_EMAIL, email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+];

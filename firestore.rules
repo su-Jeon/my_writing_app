@@ -1,0 +1,164 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isTeacher() {
+      return isVerified() && request.auth.token.email == 'wjstmddnr12378@gmail.com';
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'currentLevel', 'completedCount', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'currentLevel', 'completedCount', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.currentLevel is int
+        && data.currentLevel >= 1
+        && data.currentLevel <= 3
+        && data.completedCount is int
+        && data.completedCount >= 0
+        && data.completedCount <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: WritingRecord
+    function isValidWritingRecord(data) {
+      return data.keys().hasAll([
+          'userId',
+          'studentName',
+          'date',
+          'topic',
+          'level',
+          'nextLevel',
+          'hintsUsed',
+          'highestHintLevel',
+          'fixedOnFirstTry',
+          'firstDraft',
+          'finalText',
+          'whatIChanged',
+          'aiHelpSummary',
+          'waterDrops',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'studentName',
+          'date',
+          'topic',
+          'level',
+          'nextLevel',
+          'hintsUsed',
+          'highestHintLevel',
+          'fixedOnFirstTry',
+          'firstDraft',
+          'finalText',
+          'whatIChanged',
+          'aiHelpSummary',
+          'waterDrops',
+          'createdAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.studentName is string
+        && data.studentName.size() >= 1
+        && data.studentName.size() <= 100
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.topic is string
+        && data.topic.size() >= 1
+        && data.topic.size() <= 120
+        && data.level is int
+        && data.level >= 1
+        && data.level <= 3
+        && data.nextLevel is int
+        && data.nextLevel >= 1
+        && data.nextLevel <= 3
+        && data.hintsUsed is int
+        && data.hintsUsed >= 0
+        && data.hintsUsed <= 3
+        && data.highestHintLevel is int
+        && data.highestHintLevel >= 1
+        && data.highestHintLevel <= 3
+        && data.fixedOnFirstTry is bool
+        && data.firstDraft is string
+        && data.firstDraft.size() >= 1
+        && data.firstDraft.size() <= 3000
+        && data.finalText is string
+        && data.finalText.size() >= 1
+        && data.finalText.size() <= 3000
+        && data.whatIChanged is string
+        && data.whatIChanged.size() >= 1
+        && data.whatIChanged.size() <= 1000
+        && data.aiHelpSummary is string
+        && data.aiHelpSummary.size() >= 1
+        && data.aiHelpSummary.size() <= 500
+        && data.waterDrops is int
+        && data.waterDrops >= 0
+        && data.waterDrops <= 5
+        && data.createdAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isTeacher());
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currentLevel', 'completedCount', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Collection: /records/{recordId}
+    match /records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isTeacher());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isTeacher());
+      allow create: if isVerified()
+        && isValidId(recordId)
+        && isValidWritingRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
